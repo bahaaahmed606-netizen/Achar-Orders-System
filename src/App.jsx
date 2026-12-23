@@ -33,24 +33,6 @@ import {
   Layers,
   ShieldCheck
 } from 'lucide-react';
-import { initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'firebase/auth';
-import {
-  getFirestore,
-  collection,
-  doc,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  onSnapshot
-} from 'firebase/firestore';
-
-// Initialize Cloud Database
-const firebaseConfig = JSON.parse(__firebase_config);
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
 
 // ==========================================
 // 1. CONSTANTS & CONFIGURATION
@@ -542,11 +524,24 @@ const StatusBadge = ({ status, lang }) => {
 export default function App() {
   const [lang, setLang] = useState('ar'); // Default Arabic RTL
   const [darkMode, setDarkMode] = useState(false); // Light / Dark theme toggle
-  const [cloudUser, setCloudUser] = useState(null);
-  const [users, setUsers] = useState(INITIAL_USERS);
+  const [users, setUsers] = useState(() => {
+    try {
+      const saved = localStorage.getItem('achar_users_v1');
+      return saved ? JSON.parse(saved) : INITIAL_USERS;
+    } catch {
+      return INITIAL_USERS;
+    }
+  });
   const [currentUser, setCurrentUser] = useState(null);
-  const [orders, setOrders] = useState([]);
-  const [isLoadingOrders, setIsLoadingOrders] = useState(true);
+  const [orders, setOrders] = useState(() => {
+    try {
+      const saved = localStorage.getItem('achar_orders_v1');
+      return saved ? JSON.parse(saved) : INITIAL_ORDERS;
+    } catch {
+      return INITIAL_ORDERS;
+    }
+  });
+  const [isLoadingOrders, setIsLoadingOrders] = useState(false);
   const [activeTab, setActiveTab] = useState('orders');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -600,65 +595,23 @@ export default function App() {
     }
   }, [darkMode]);
 
-  // 1. Authenticate FIRST before any database operations
+  // Save orders locally in browser storage
   useEffect(() => {
-    const initAuth = async () => {
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-      } catch (err) {
-        console.error('Auth error:', err);
-      }
-    };
-    initAuth();
-    const unsubscribe = onAuthStateChanged(auth, (u) => {
-      setCloudUser(u);
-    });
-    return () => unsubscribe();
-  }, []);
+    try {
+      localStorage.setItem('achar_orders_v1', JSON.stringify(orders));
+    } catch (err) {
+      console.error('LocalStorage orders save error:', err);
+    }
+  }, [orders]);
 
-  // 2. Real-time sync for Orders (shared across all users/devices)
+  // Save users locally in browser storage
   useEffect(() => {
-    if (!cloudUser) return;
-    const ordersRef = collection(db, 'artifacts', appId, 'public', 'data', 'cancelled_orders');
-    const unsubscribe = onSnapshot(
-      ordersRef,
-      (snapshot) => {
-        const fetched = snapshot.docs.map((d) => ({ ...d.data(), docId: d.id }));
-        // Sort newest first in memory (no complex Firestore queries)
-        fetched.sort((a, b) => new Date(b.date) - new Date(a.date));
-        setOrders(fetched);
-        setIsLoadingOrders(false);
-      },
-      (err) => {
-        console.error('Orders sync error:', err);
-        setIsLoadingOrders(false);
-      }
-    );
-    return () => unsubscribe();
-  }, [cloudUser]);
-
-  // 3. Real-time sync for Users
-  useEffect(() => {
-    if (!cloudUser) return;
-    const usersRef = collection(db, 'artifacts', appId, 'public', 'data', 'app_users');
-    const unsubscribe = onSnapshot(
-      usersRef,
-      (snapshot) => {
-        if (!snapshot.empty) {
-          const fetchedUsers = snapshot.docs.map((d) => ({ ...d.data(), id: d.id }));
-          setUsers(fetchedUsers);
-        }
-      },
-      (err) => {
-        console.error('Users sync error:', err);
-      }
-    );
-    return () => unsubscribe();
-  }, [cloudUser]);
+    try {
+      localStorage.setItem('achar_users_v1', JSON.stringify(users));
+    } catch (err) {
+      console.error('LocalStorage users save error:', err);
+    }
+  }, [users]);
 
   const showToast = (msg, type = 'success') => {
     setToast({ msg, type });
@@ -688,7 +641,6 @@ export default function App() {
   // Submit New Cancelled Order
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
-    if (!cloudUser) return;
     if (!formData.id.trim() || !formData.value || Number(formData.value) <= 0) {
       showToast(lang === 'ar' ? 'يرجى إدخال رقم الأوردر وقيمة صحيحة.' : 'Please enter a valid Order ID and Value.', 'error');
       return;
@@ -719,7 +671,7 @@ export default function App() {
     };
 
     try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cancelled_orders', docId), newOrder);
+      setOrders((prev) => [newOrder, ...prev]);
       showToast(isAggregator ? t.successSubmitAuto : t.successSubmitPending, 'success');
 
       // Reset form with next ID
@@ -770,14 +722,21 @@ export default function App() {
 
   // Update Order Status / Details (TL or Supervisor)
   const handleUpdateOrder = async (newStatus) => {
-    if (!selectedOrder || !cloudUser) return;
+    if (!selectedOrder) return;
     const targetDocId = selectedOrder.docId || selectedOrder.id;
     try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cancelled_orders', targetDocId), {
-        status: newStatus || selectedOrder.status,
-        rootCause: modalRootCause,
-        coachingNotes: modalCoachingNotes
-      });
+      setOrders((prev) =>
+        prev.map((o) =>
+          (o.docId || o.id) === targetDocId
+            ? {
+                ...o,
+                status: newStatus || o.status,
+                rootCause: modalRootCause,
+                coachingNotes: modalCoachingNotes
+              }
+            : o
+        )
+      );
       setSelectedOrder(null);
       showToast(lang === 'ar' ? 'تم تحديث حالة الأوردر بنجاح.' : 'Order updated successfully.');
     } catch (err) {
@@ -896,7 +855,7 @@ export default function App() {
   // Add User Handler (Supervisor)
   const handleAddUser = async (e) => {
     e.preventDefault();
-    if (!cloudUser || !newUser.name.trim() || !newUser.email.trim()) return;
+    if (!newUser.name.trim() || !newUser.email.trim()) return;
     const initials = newUser.name
       .split(' ')
       .map((n) => n[0])
@@ -913,9 +872,9 @@ export default function App() {
       avatar: initials
     };
     try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'app_users', newId), userObj);
+      setUsers((prev) => [...prev, userObj]);
       setNewUser({ name: '', nameAr: '', email: '', role: 'Agent' });
-      showToast(lang === 'ar' ? 'تم إضافة المستخدم وحفظه للجميع.' : 'User added and synced.');
+      showToast(lang === 'ar' ? 'تم إضافة المستخدم وحفظه محلياً.' : 'User added and saved locally.');
     } catch (err) {
       console.error('Error adding user:', err);
       showToast(lang === 'ar' ? 'حدث خطأ أثناء إضافة المستخدم.' : 'Error adding user.', 'error');
@@ -924,13 +883,8 @@ export default function App() {
 
   // Clear All Orders (Supervisor)
   const handleClearAllOrders = async () => {
-    if (!cloudUser) return;
     try {
-      await Promise.all(
-        orders.map((o) =>
-          deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cancelled_orders', o.docId || o.id))
-        )
-      );
+      setOrders([]);
       setShowClearConfirm(false);
       showToast(lang === 'ar' ? 'تم مسح جميع الأوردرات بنجاح.' : 'All orders have been cleared.');
     } catch (err) {
