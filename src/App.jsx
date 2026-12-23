@@ -515,8 +515,8 @@ const StatusBadge = ({ status, lang }) => {
 // ==========================================
 
 export default function App() {
-  const [lang, setLang] = useState('ar');
-  const [darkMode, setDarkMode] = useState(false);
+  const [lang, setLang] = useState('en');
+  const [darkMode, setDarkMode] = useState(true);
   const [users, setUsers] = useState(() => {
     try {
       const saved = localStorage.getItem('achar_users_v1');
