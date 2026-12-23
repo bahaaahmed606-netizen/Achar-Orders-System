@@ -30,6 +30,33 @@ import {
   Mail,
   Lock
 } from 'lucide-react';
+import { initializeApp } from 'firebase/app';
+import {
+  getFirestore,
+  collection,
+  doc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot
+} from 'firebase/firestore';
+
+// ==========================================
+// 0. FIREBASE CONFIGURATION
+// ==========================================
+
+const firebaseConfig = {
+  apiKey: "AIzaSyATBiNbf7QASfljI4MqhX4YR4Vpm31SgRw",
+  authDomain: "achar-orders.firebaseapp.com",
+  projectId: "achar-orders",
+  storageBucket: "achar-orders.firebasestorage.app",
+  messagingSenderId: "399341530761",
+  appId: "1:399341530761:web:0db4f4b309c68d6833a058",
+  measurementId: "G-QXB7JG3HC6"
+};
+
+const firebaseApp = initializeApp(firebaseConfig);
+const db = getFirestore(firebaseApp);
 
 // ==========================================
 // 1. CONSTANTS & CONFIGURATION
@@ -517,23 +544,9 @@ const StatusBadge = ({ status, lang }) => {
 export default function App() {
   const [lang, setLang] = useState('en');
   const [darkMode, setDarkMode] = useState(true);
-  const [users, setUsers] = useState(() => {
-    try {
-      const saved = localStorage.getItem('achar_users_v1');
-      return saved ? JSON.parse(saved) : INITIAL_USERS;
-    } catch {
-      return INITIAL_USERS;
-    }
-  });
+  const [users, setUsers] = useState(INITIAL_USERS);
   const [currentUser, setCurrentUser] = useState(null);
-  const [orders, setOrders] = useState(() => {
-    try {
-      const saved = localStorage.getItem('achar_orders_v1');
-      return saved ? JSON.parse(saved) : INITIAL_ORDERS;
-    } catch {
-      return INITIAL_ORDERS;
-    }
-  });
+  const [orders, setOrders] = useState(INITIAL_ORDERS);
   const [activeTab, setActiveTab] = useState('orders');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -593,25 +606,76 @@ export default function App() {
     }
   }, [darkMode]);
 
+  // Real-time sync with Firestore (users collection)
   useEffect(() => {
-    try {
-      localStorage.setItem('achar_orders_v1', JSON.stringify(orders));
-    } catch (err) {
-      console.error('LocalStorage orders save error:', err);
-    }
-  }, [orders]);
+    const usersCol = collection(db, 'users');
+    const unsubscribe = onSnapshot(
+      usersCol,
+      (snapshot) => {
+        if (snapshot.empty) {
+          INITIAL_USERS.forEach((u) => {
+            setDoc(doc(db, 'users', u.id), u).catch((err) =>
+              console.error('Seed user error:', err)
+            );
+          });
+          setUsers(INITIAL_USERS);
+        } else {
+          const list = snapshot.docs.map((d) => ({ ...d.data(), id: d.id }));
+          setUsers(list);
+        }
+      },
+      (err) => console.error('Firestore users listener error:', err)
+    );
+    return () => unsubscribe();
+  }, []);
 
+  // Real-time sync with Firestore (orders collection)
   useEffect(() => {
-    try {
-      localStorage.setItem('achar_users_v1', JSON.stringify(users));
-    } catch (err) {
-      console.error('LocalStorage users save error:', err);
-    }
-  }, [users]);
+    const ordersCol = collection(db, 'orders');
+    const unsubscribe = onSnapshot(
+      ordersCol,
+      (snapshot) => {
+        if (snapshot.empty) {
+          INITIAL_ORDERS.forEach((o) => {
+            const docId = o.docId || o.id;
+            setDoc(doc(db, 'orders', docId), { ...o, docId }).catch((err) =>
+              console.error('Seed order error:', err)
+            );
+          });
+          setOrders(INITIAL_ORDERS);
+        } else {
+          const list = snapshot.docs
+            .map((d) => ({ ...d.data(), docId: d.id }))
+            .sort((a, b) => new Date(b.date) - new Date(a.date));
+          setOrders(list);
+        }
+      },
+      (err) => console.error('Firestore orders listener error:', err)
+    );
+    return () => unsubscribe();
+  }, []);
 
   const showToast = (msg, type = 'success') => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3500);
+  };
+
+  const handleEmailLogin = (e) => {
+    e.preventDefault();
+    const matchedUser = users.find(
+      (u) =>
+        u.email.toLowerCase() === loginEmail.trim().toLowerCase() &&
+        u.password === loginPassword
+    );
+    if (matchedUser) {
+      setCurrentUser(matchedUser);
+      setLoginEmail('');
+      setLoginPassword('');
+      setLoginError('');
+      setActiveTab(matchedUser.role === 'Agent' ? 'orders' : 'dashboard');
+    } else {
+      setLoginError(t.loginError);
+    }
   };
 
   const handleBrandChange = (newBrand) => {
@@ -622,30 +686,7 @@ export default function App() {
     }));
   };
 
-  const handleLogin = (user) => {
-    setCurrentUser(user);
-    setLoginEmail('');
-    setLoginPassword('');
-    setLoginError('');
-    setActiveTab(user.role === 'Agent' ? 'orders' : 'dashboard');
-    setMobileMenuOpen(false);
-  };
-
-  const handleEmailLogin = (e) => {
-    e.preventDefault();
-    const matched = users.find(
-      (u) =>
-        u.email.toLowerCase() === loginEmail.trim().toLowerCase() &&
-        (u.password || '123456') === loginPassword
-    );
-    if (matched) {
-      handleLogin(matched);
-    } else {
-      setLoginError(t.loginError);
-    }
-  };
-
-  const handleDeleteUser = (userId) => {
+  const handleDeleteUser = async (userId) => {
     if (currentUser && userId === currentUser.id) {
       showToast(
         lang === 'ar'
@@ -655,11 +696,16 @@ export default function App() {
       );
       return;
     }
-    setUsers((prev) => prev.filter((u) => u.id !== userId));
-    showToast(lang === 'ar' ? 'تم حذف المستخدم بنجاح.' : 'User deleted successfully.');
+    try {
+      await deleteDoc(doc(db, 'users', userId));
+      showToast(lang === 'ar' ? 'تم حذف المستخدم بنجاح.' : 'User deleted successfully.');
+    } catch (err) {
+      console.error('Delete user error:', err);
+      showToast(lang === 'ar' ? 'حدث خطأ أثناء حذف المستخدم.' : 'Failed to delete user.', 'error');
+    }
   };
 
-  const handleSubmitOrder = (e) => {
+  const handleSubmitOrder = async (e) => {
     e.preventDefault();
     if (!formData.id.trim() || !formData.value || Number(formData.value) <= 0) {
       showToast(lang === 'ar' ? 'يرجى إدخال رقم الأوردر وقيمة صحيحة.' : 'Please enter a valid Order ID and Value.', 'error');
@@ -690,24 +736,29 @@ export default function App() {
       coachingNotes: ''
     };
 
-    setOrders((prev) => [newOrder, ...prev]);
-    showToast(isAggregator ? t.successSubmitAuto : t.successSubmitPending, 'success');
+    try {
+      await setDoc(doc(db, 'orders', docId), newOrder);
+      showToast(isAggregator ? t.successSubmitAuto : t.successSubmitPending, 'success');
 
-    setFormData({
-      id: `ORD-${Math.floor(90500 + Math.random() * 400)}`,
-      brand: 'Achar Chefna',
-      branch: 'Jahra',
-      source: 'Aggregator',
-      aggregatorName: 'Talabat',
-      value: '',
-      stage: 'Before Prep',
-      reason: 'Item Out of Stock',
-      rootCause: 'Branch',
-      refundStatus: 'N/A',
-      notes: ''
-    });
+      setFormData({
+        id: `ORD-${Math.floor(90500 + Math.random() * 400)}`,
+        brand: 'Achar Chefna',
+        branch: 'Jahra',
+        source: 'Aggregator',
+        aggregatorName: 'Talabat',
+        value: '',
+        stage: 'Before Prep',
+        reason: 'Item Out of Stock',
+        rootCause: 'Branch',
+        refundStatus: 'N/A',
+        notes: ''
+      });
 
-    setActiveTab('orders');
+      setActiveTab('orders');
+    } catch (err) {
+      console.error('Submit order error:', err);
+      showToast(lang === 'ar' ? 'حدث خطأ أثناء حفظ الأوردر.' : 'Failed to save order.', 'error');
+    }
   };
 
   const handleResetForm = () => {
@@ -732,23 +783,63 @@ export default function App() {
     setModalCoachingNotes(order.coachingNotes || '');
   };
 
-  const handleUpdateOrder = (newStatus) => {
+  const handleUpdateOrder = async (newStatus) => {
     if (!selectedOrder) return;
     const targetDocId = selectedOrder.docId || selectedOrder.id;
-    setOrders((prev) =>
-      prev.map((o) =>
-        (o.docId || o.id) === targetDocId
-          ? {
-              ...o,
-              status: newStatus || o.status,
-              rootCause: modalRootCause,
-              coachingNotes: modalCoachingNotes
-            }
-          : o
-      )
-    );
-    setSelectedOrder(null);
-    showToast(lang === 'ar' ? 'تم تحديث حالة الأوردر بنجاح.' : 'Order updated successfully.');
+    try {
+      await updateDoc(doc(db, 'orders', targetDocId), {
+        status: newStatus || selectedOrder.status,
+        rootCause: modalRootCause,
+        coachingNotes: modalCoachingNotes
+      });
+      setSelectedOrder(null);
+      showToast(lang === 'ar' ? 'تم تحديث حالة الأوردر بنجاح.' : 'Order updated successfully.');
+    } catch (err) {
+      console.error('Update order error:', err);
+      showToast(lang === 'ar' ? 'حدث خطأ أثناء تحديث الأوردر.' : 'Failed to update order.', 'error');
+    }
+  };
+
+  const handleAddUser = async (e) => {
+    e.preventDefault();
+    if (!newUser.name.trim() || !newUser.email.trim() || !newUser.password.trim()) return;
+    const initials = newUser.name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+    const userId = `u${Date.now()}`;
+    const userObj = {
+      id: userId,
+      name: newUser.name.trim(),
+      nameAr: newUser.nameAr.trim() || newUser.name.trim(),
+      email: newUser.email.trim(),
+      password: newUser.password.trim(),
+      role: newUser.role,
+      avatar: initials
+    };
+    try {
+      await setDoc(doc(db, 'users', userId), userObj);
+      setNewUser({ name: '', nameAr: '', email: '', password: '', role: 'Agent' });
+      showToast(lang === 'ar' ? 'تم إضافة المستخدم ومزامنته.' : 'User added and synced.');
+    } catch (err) {
+      console.error('Add user error:', err);
+      showToast(lang === 'ar' ? 'حدث خطأ أثناء إضافة المستخدم.' : 'Failed to add user.', 'error');
+    }
+  };
+
+  const handleClearAllOrders = async () => {
+    try {
+      await Promise.all(
+        orders.map((o) => deleteDoc(doc(db, 'orders', o.docId || o.id)))
+      );
+      setShowClearConfirm(false);
+      showToast(lang === 'ar' ? 'تم مسح جميع الأوردرات بنجاح.' : 'All orders have been cleared.');
+    } catch (err) {
+      console.error('Clear orders error:', err);
+      showToast(lang === 'ar' ? 'حدث خطأ أثناء مسح الأوردرات.' : 'Failed to clear orders.', 'error');
+    }
   };
 
   const availableBranchesForFilter = useMemo(() => {
@@ -859,35 +950,6 @@ export default function App() {
     link.click();
     URL.revokeObjectURL(url);
     showToast(lang === 'ar' ? 'تم تصدير ملف CSV بنجاح.' : 'CSV exported successfully.');
-  };
-
-  const handleAddUser = (e) => {
-    e.preventDefault();
-    if (!newUser.name.trim() || !newUser.email.trim() || !newUser.password.trim()) return;
-    const initials = newUser.name
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .slice(0, 2)
-      .toUpperCase();
-    const userObj = {
-      id: `u${Date.now()}`,
-      name: newUser.name.trim(),
-      nameAr: newUser.nameAr.trim() || newUser.name.trim(),
-      email: newUser.email.trim(),
-      password: newUser.password.trim(),
-      role: newUser.role,
-      avatar: initials
-    };
-    setUsers((prev) => [...prev, userObj]);
-    setNewUser({ name: '', nameAr: '', email: '', password: '', role: 'Agent' });
-    showToast(lang === 'ar' ? 'تم إضافة المستخدم وحفظه محلياً.' : 'User added and saved locally.');
-  };
-
-  const handleClearAllOrders = () => {
-    setOrders([]);
-    setShowClearConfirm(false);
-    showToast(lang === 'ar' ? 'تم مسح جميع الأوردرات بنجاح.' : 'All orders have been cleared.');
   };
 
   const getLabel = (list, id) => {
