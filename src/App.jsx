@@ -18,6 +18,7 @@ import {
   Store,
   DollarSign,
   Eye,
+  EyeOff,
   Edit3,
   MessageSquare,
   X,
@@ -598,9 +599,11 @@ export default function App() {
 
   // New User Form State
   const [newUser, setNewUser] = useState({ name: '', nameAr: '', email: '', password: '', role: 'Agent' });
+  const [showNewUserPassword, setShowNewUserPassword] = useState(false);
   // Login Form State
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
 
   const t = T[lang];
@@ -1035,7 +1038,7 @@ export default function App() {
                 <div className="relative">
                   <Lock className={`w-4 h-4 text-slate-400 absolute top-3.5 ${isRtl ? 'right-3.5' : 'left-3.5'}`} />
                   <input
-                    type="password"
+                    type={showLoginPassword ? 'text' : 'password'}
                     required
                     placeholder={t.loginPasswordPlaceholder}
                     value={loginPassword}
@@ -1044,626 +1047,17 @@ export default function App() {
                       if (loginError) setLoginError('');
                     }}
                     className={`w-full py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition ${
-                      isRtl ? 'pr-10 pl-4' : 'pl-10 pr-4'
+                      isRtl ? 'pr-10 pl-10' : 'pl-10 pr-10'
                     }`}
                   />
-                </div>
-              </div>
-
-              {loginError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>{loginError}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                className="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2"
-              >
-                <span>{t.loginBtn}</span>
-                <ArrowRight className={`w-4 h-4 ${isRtl ? 'rotate-180' : ''}`} />
-              </button>
-            </form>
-          </div>
-        </main>
-      </div>
-      </div>
-    );
-  }
-
-  // ==========================================
-  // 6. AUTHENTICATED APP SHELL
-  // ==========================================
-  const navItems = [
-    ...(currentUser.role !== 'Agent'
-      ? [{ id: 'dashboard', label: t.navDashboard, icon: LayoutDashboard }]
-      : []),
-    { id: 'new', label: t.navNewOrder, icon: PlusCircle },
-    { id: 'orders', label: t.navOrders, icon: ClipboardList },
-    ...(currentUser.role === 'Supervisor'
-      ? [{ id: 'users', label: t.navUsers, icon: Users }]
-      : [])
-  ];
-
-  const availableBranchesForFilter =
-    filterBrand === 'All'
-      ? [...BRAND_BRANCHES['Achar Chefna'], ...BRAND_BRANCHES['Single Patty']]
-      : BRAND_BRANCHES[filterBrand];
-
-  return (
-    <div className={darkMode ? 'dark' : ''}>
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex transition-colors duration-300">
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          className={`fixed bottom-6 ${isRtl ? 'left-6' : 'right-6'} z-50 px-4 py-3 rounded-xl shadow-lg border flex items-center gap-2.5 text-sm font-semibold animate-bounce ${
-            toast.type === 'error'
-              ? 'bg-rose-600 text-white border-rose-700'
-              : 'bg-teal-700 text-white border-teal-800'
-          }`}
-        >
-          {toast.type === 'error' ? <AlertTriangle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
-          {toast.msg}
-        </div>
-      )}
-
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-64 bg-white dark:bg-slate-900 border-e border-slate-200 dark:border-slate-800 shrink-0">
-        <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
-          <AcharChefnaLogo size="sm" />
-          <div className="min-w-0">
-            <h1 className="font-extrabold text-sm leading-tight truncate text-slate-900 dark:text-white">Achar Chefna</h1>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{t.appName}</p>
-          </div>
-        </div>
-
-        <nav className="flex-1 p-4 space-y-1.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${
-                  active
-                    ? 'bg-teal-700 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-xs shrink-0">
-              {currentUser.avatar}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold truncate">{isRtl ? currentUser.nameAr : currentUser.name}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                {currentUser.role === 'Agent' ? t.roleAgent : currentUser.role === 'Team Leader' ? t.roleTL : t.roleSup}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => setCurrentUser(null)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            {t.logout}
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header */}
-        <header className="sticky top-0 z-30 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <h2 className="font-bold text-lg truncate">
-              {activeTab === 'dashboard' && t.navDashboard}
-              {activeTab === 'new' && t.navNewOrder}
-              {activeTab === 'orders' && t.navOrders}
-              {activeTab === 'users' && t.navUsers}
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {activeTab === 'orders' && currentUser.role === 'Supervisor' && orders.length > 0 && (
-              <button
-                onClick={() => setShowClearConfirm(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
-              >
-                <XCircle className="w-4 h-4" />
-                <span className="hidden sm:inline">{lang === 'ar' ? 'مسح البيانات' : 'Clear Data'}</span>
-              </button>
-            )}
-            {activeTab === 'orders' && (
-              <button
-                onClick={exportToCSV}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
-              >
-                <FileSpreadsheet className="w-4 h-4" />
-                <span className="hidden sm:inline">{t.exportCsv}</span>
-              </button>
-            )}
-            <button
-              onClick={() => setDarkMode(!darkMode)}
-              title={darkMode ? t.lightMode : t.darkMode}
-              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 transition"
-            >
-              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <button
-              onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs sm:text-sm font-semibold transition"
-            >
-              <Globe className="w-4 h-4 text-teal-600" />
-              {lang === 'ar' ? 'EN' : 'عربي'}
-            </button>
-          </div>
-        </header>
-
-        {/* Mobile Nav Dropdown */}
-        {mobileMenuOpen && (
-          <div className="md:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 p-3 space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold ${
-                    activeTab === item.id ? 'bg-teal-700 text-white' : 'text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  {item.label}
-                </button>
-              );
-            })}
-            <button
-              onClick={() => setCurrentUser(null)}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-rose-600"
-            >
-              <LogOut className="w-4 h-4" />
-              {t.logout}
-            </button>
-          </div>
-        )}
-
-        {/* Page Body */}
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          {/* ---------------- DASHBOARD TAB ---------------- */}
-          {activeTab === 'dashboard' && currentUser.role !== 'Agent' && (
-            <div className="space-y-6">
-              {/* KPI Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.kpiTotal}</span>
-                    <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                      <ClipboardList className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <p className="text-3xl font-extrabold">{analytics.total}</p>
-                </div>
-
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.kpiWaste}</span>
-                    <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600">
-                      <DollarSign className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <p className="text-3xl font-extrabold">
-                    {analytics.waste.toFixed(3)} <span className="text-sm font-semibold text-slate-500">{t.kwd}</span>
-                  </p>
-                </div>
-
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.kpiPending}</span>
-                    <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600">
-                      <Clock className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <p className="text-3xl font-extrabold text-amber-600">{analytics.pending}</p>
-                </div>
-
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.kpiAuto}</span>
-                    <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600">
-                      <Zap className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <p className="text-3xl font-extrabold text-emerald-600">{analytics.autoLogged}</p>
-                </div>
-              </div>
-
-              {/* Secondary Highlights */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
-                    <Store className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-slate-500">{t.kpiTopBranch}</p>
-                    <p className="text-xl font-bold">{analytics.topBranch}</p>
-                    <p className="text-xs text-slate-500">{analytics.topBranchCount} orders</p>
-                  </div>
-                </div>
-
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-                    <TrendingUp className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-slate-500">{t.kpiTopReason}</p>
-                    <p className="text-xl font-bold">{getLabel(CANCELLATION_REASONS, analytics.topReason)}</p>
-                    <p className="text-xs text-slate-500">{analytics.topReasonCount} orders</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Interactive Bar Charts */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* By Branch */}
-                <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800">
-                  <h3 className="font-bold text-base mb-5">{t.chartBrandBranch}</h3>
-                  <div className="space-y-4">
-                    {analytics.branchStats.map(([branch, count]) => {
-                      const pct = Math.round((count / (analytics.total || 1)) * 100);
-                      return (
-                        <div key={branch}>
-                          <div className="flex justify-between text-sm mb-1.5">
-                            <span className="font-semibold">{branch}</span>
-                            <span className="text-slate-500 font-medium">
-                              {count} ({pct}%)
-                            </span>
-                          </div>
-                          <div className="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-teal-600 rounded-full transition-all duration-500"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* By Reason */}
-                <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800">
-                  <h3 className="font-bold text-base mb-5">{t.chartReason}</h3>
-                  <div className="space-y-4">
-                    {analytics.reasonStats.map(([reason, count]) => {
-                      const pct = Math.round((count / (analytics.total || 1)) * 100);
-                      return (
-                        <div key={reason}>
-                          <div className="flex justify-between text-sm mb-1.5">
-                            <span className="font-semibold">{getLabel(CANCELLATION_REASONS, reason)}</span>
-                            <span className="text-slate-500 font-medium">
-                              {count} ({pct}%)
-                            </span>
-                          </div>
-                          <div className="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-amber-500 rounded-full transition-all duration-500"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ---------------- NEW ORDER FORM TAB ---------------- */}
-          {activeTab === 'new' && (
-            <div className="max-w-4xl mx-auto space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-2xl font-extrabold tracking-tight">{t.formTitle}</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.formSubtitle}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleResetForm}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold transition shrink-0"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  {t.resetForm}
-                </button>
-              </div>
-
-              <form onSubmit={handleSubmitOrder} className="space-y-6">
-                {/* SECTION 1: Order & Location Info */}
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm transition-colors">
-                  <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-slate-100 dark:border-slate-800">
-                    <div className="p-2 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300">
-                      <Receipt className="w-5 h-5" />
-                    </div>
-                    <h4 className="font-bold text-base">{t.secOrderInfo}</h4>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                        {t.orderId} *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.id}
-                        onChange={(e) => setFormData({ ...formData, id: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                        {t.valueKwd} *
-                      </label>
-                      <input
-                        type="number"
-                        step="0.001"
-                        min="0.1"
-                        required
-                        placeholder="e.g. 12.500"
-                        value={formData.value}
-                        onChange={(e) => setFormData({ ...formData, value: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                        {t.brand} *
-                      </label>
-                      <select
-                        value={formData.brand}
-                        onChange={(e) => handleBrandChange(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                      >
-                        {Object.keys(BRAND_BRANCHES).map((b) => (
-                          <option key={b} value={b}>
-                            {b}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                        {t.branch} *
-                      </label>
-                      <select
-                        value={formData.branch}
-                        onChange={(e) => setFormData({ ...formData, branch: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                      >
-                        {BRAND_BRANCHES[formData.brand].map((br) => (
-                          <option key={br} value={br}>
-                            {br}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {/* SECTION 2: Cancellation Details & Source */}
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm transition-colors">
-                  <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-slate-100 dark:border-slate-800">
-                    <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300">
-                      <Layers className="w-5 h-5" />
-                    </div>
-                    <h4 className="font-bold text-base">{t.secCancelDetails}</h4>
-                  </div>
-
-                  {/* Dynamic Live Workflow Alert Badge */}
-                  <div
-                    className={`mb-5 p-4 rounded-xl border flex items-center gap-3 text-sm font-semibold transition-all ${
-                      formData.source === 'Aggregator'
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-300'
-                        : 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/50 dark:border-amber-800 dark:text-amber-300'
-                    }`}
-                  >
-                    {formData.source === 'Aggregator' ? (
-                      <>
-                        <Zap className="w-5 h-5 shrink-0" />
-                        <span>{t.autoApproveBadge}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Clock className="w-5 h-5 shrink-0" />
-                        <span>{t.needsApprovalBadge}</span>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                        {t.source} *
-                      </label>
-                      <select
-                        value={formData.source}
-                        onChange={(e) => setFormData({ ...formData, source: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                      >
-                        {ORDER_SOURCES.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s[lang]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {formData.source === 'Aggregator' ? (
-                      <div>
-                        <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {t.aggName}
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Talabat, Keeta, Deliveroo, Cari..."
-                          value={formData.aggregatorName}
-                          onChange={(e) => setFormData({ ...formData, aggregatorName: e.target.value })}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                        />
-                      </div>
-                    ) : (
-                      <div>
-                        <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {t.stage}
-                        </label>
-                        <select
-                          value={formData.stage}
-                          onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                        >
-                          {ORDER_STAGES.map((st) => (
-                            <option key={st.id} value={st.id}>
-                              {st[lang]}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                        {t.reason}
-                      </label>
-                      <select
-                        value={formData.reason}
-                        onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                      >
-                        {CANCELLATION_REASONS.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r[lang]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {formData.source === 'Aggregator' && (
-                      <div>
-                        <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {t.stage}
-                        </label>
-                        <select
-                          value={formData.stage}
-                          onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                        >
-                          {ORDER_STAGES.map((st) => (
-                            <option key={st.id} value={st.id}>
-                              {st[lang]}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* SECTION 3: Responsibility & Refund */}
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm transition-colors">
-                  <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-slate-100 dark:border-slate-800">
-                    <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300">
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                    <h4 className="font-bold text-base">{t.secResponsibility}</h4>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                        {t.rootCause}
-                      </label>
-                      <select
-                        value={formData.rootCause}
-                        onChange={(e) => setFormData({ ...formData, rootCause: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                      >
-                        {ROOT_CAUSES.map((rc) => (
-                          <option key={rc.id} value={rc.id}>
-                            {rc[lang]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                        {t.refundStatus}
-                      </label>
-                      <select
-                        value={formData.refundStatus}
-                        onChange={(e) => setFormData({ ...formData, refundStatus: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                      >
-                        {REFUND_STATUSES.map((rf) => (
-                          <option key={rf.id} value={rf.id}>
-                            {rf[lang]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                      {t.notes}
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={formData.notes}
-                      onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row justify-end gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={handleResetForm}
-                    className="px-6 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-sm transition flex items-center justify-center gap-2"
+                    onClick={() => setShowLoginPassword((prev) => !prev)}
+                    className={`p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 absolute top-2.5 ${
+                      isRtl ? 'left-3' : 'right-3'
+                    }`}
                   >
-                    <RotateCcw className="w-4 h-4" />
-                    {t.resetForm}
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-8 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                    {t.submitOrder}
+                    {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </form>
@@ -1910,13 +1304,26 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold mb-1">{t.userPassword}</label>
-                    <input
-                      type="password"
-                      required
-                      value={newUser.password}
-                      onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showNewUserPassword ? 'text' : 'password'}
+                        required
+                        value={newUser.password}
+                        onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                        className={`w-full py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm ${
+                          isRtl ? 'pr-3 pl-9' : 'pl-3 pr-9'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewUserPassword((prev) => !prev)}
+                        className={`p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 absolute top-1.5 ${
+                          isRtl ? 'left-2' : 'right-2'
+                        }`}
+                      >
+                        {showNewUserPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-bold mb-1">{t.userRole}</label>
