@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   Trash2,
   Mail,
+  Lock,
   ArrowRight
 } from 'lucide-react';
 
@@ -83,10 +84,10 @@ const REFUND_STATUSES = [
 ];
 
 const INITIAL_USERS = [
-  { id: 'u1', name: 'Ahmed Hassan', nameAr: 'أحمد حسن', role: 'Agent', email: 'ahmed@callcenter.kw', avatar: 'AH' },
-  { id: 'u2', name: 'Sara Al-Mutairi', nameAr: 'سارة المطيري', role: 'Agent', email: 'sara@callcenter.kw', avatar: 'SM' },
-  { id: 'u3', name: 'Omar Khaled', nameAr: 'عمر خالد', role: 'Team Leader', email: 'omar.tl@callcenter.kw', avatar: 'OK' },
-  { id: 'u4', name: 'Fatima Al-Ali', nameAr: 'فاطمة العلي', role: 'Supervisor', email: 'fatima.sup@callcenter.kw', avatar: 'FA' }
+  { id: 'u1', name: 'Ahmed Hassan', nameAr: 'أحمد حسن', role: 'Agent', email: 'ahmed@callcenter.kw', password: '123456', avatar: 'AH' },
+  { id: 'u2', name: 'Sara Al-Mutairi', nameAr: 'سارة المطيري', role: 'Agent', email: 'sara@callcenter.kw', password: '123456', avatar: 'SM' },
+  { id: 'u3', name: 'Omar Khaled', nameAr: 'عمر خالد', role: 'Team Leader', email: 'omar.tl@callcenter.kw', password: '123456', avatar: 'OK' },
+  { id: 'u4', name: 'Fatima Al-Ali', nameAr: 'فاطمة العلي', role: 'Supervisor', email: 'fatima.sup@callcenter.kw', password: '123456', avatar: 'FA' }
 ];
 
 const INITIAL_ORDERS = [
@@ -266,8 +267,10 @@ const T = {
     loginSubtitle: 'Quick role switcher for Agent, Team Leader, and Supervisor workflows',
     loginEmailLabel: 'Email Address',
     loginEmailPlaceholder: 'Enter your work email...',
+    loginPasswordLabel: 'Password',
+    loginPasswordPlaceholder: 'Enter your password...',
     loginBtn: 'Sign In',
-    loginError: 'No account found with this email address.',
+    loginError: 'Invalid email address or password.',
     deleteUser: 'Delete',
     roleAgent: 'Agent',
     roleTL: 'Team Leader',
@@ -325,6 +328,7 @@ const T = {
     addUser: 'Add Demo User',
     userName: 'Full Name',
     userEmail: 'Email',
+    userPassword: 'Password',
     userRole: 'Role',
     statusAuto: 'Logged (Auto-Approved)',
     statusPending: 'Pending Approval',
@@ -348,8 +352,10 @@ const T = {
     loginSubtitle: 'واجهة تبديل سريعة بين صلاحيات الإيجنت والتيم ليدر والمشرف',
     loginEmailLabel: 'البريد الإلكتروني',
     loginEmailPlaceholder: 'أدخل بريدك الإلكتروني...',
+    loginPasswordLabel: 'كلمة المرور',
+    loginPasswordPlaceholder: 'أدخل كلمة المرور...',
     loginBtn: 'تسجيل الدخول',
-    loginError: 'لا يوجد حساب مسجل بهذا البريد الإلكتروني.',
+    loginError: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
     deleteUser: 'حذف',
     roleAgent: 'إيجنت',
     roleTL: 'تيم ليدر',
@@ -407,6 +413,7 @@ const T = {
     addUser: 'إضافة مستخدم',
     userName: 'الاسم الكامل',
     userEmail: 'البريد الإلكتروني',
+    userPassword: 'كلمة المرور',
     userRole: 'الصلاحية',
     statusAuto: 'مسجل (موافقة تلقائية)',
     statusPending: 'بانتظار الموافقة',
@@ -590,9 +597,10 @@ export default function App() {
   });
 
   // New User Form State
-  const [newUser, setNewUser] = useState({ name: '', nameAr: '', email: '', role: 'Agent' });
+  const [newUser, setNewUser] = useState({ name: '', nameAr: '', email: '', password: '', role: 'Agent' });
   // Login Form State
   const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
 
   const t = T[lang];
@@ -647,6 +655,7 @@ export default function App() {
   const handleLogin = (user) => {
     setCurrentUser(user);
     setLoginEmail('');
+    setLoginPassword('');
     setLoginError('');
     if (user.role === 'Agent') {
       setActiveTab('orders');
@@ -656,11 +665,13 @@ export default function App() {
     setMobileMenuOpen(false);
   };
 
-  // Handle Email Login Submit
+  // Handle Email & Password Login Submit
   const handleEmailLogin = (e) => {
     e.preventDefault();
     const matched = users.find(
-      (u) => u.email.toLowerCase() === loginEmail.trim().toLowerCase()
+      (u) =>
+        u.email.toLowerCase() === loginEmail.trim().toLowerCase() &&
+        (u.password || '123456') === loginPassword
     );
     if (matched) {
       handleLogin(matched);
@@ -901,7 +912,7 @@ export default function App() {
   // Add User Handler (Supervisor)
   const handleAddUser = async (e) => {
     e.preventDefault();
-    if (!newUser.name.trim() || !newUser.email.trim()) return;
+    if (!newUser.name.trim() || !newUser.email.trim() || !newUser.password.trim()) return;
     const initials = newUser.name
       .split(' ')
       .map((n) => n[0])
@@ -914,12 +925,13 @@ export default function App() {
       name: newUser.name.trim(),
       nameAr: newUser.nameAr.trim() || newUser.name.trim(),
       email: newUser.email.trim(),
+      password: newUser.password.trim(),
       role: newUser.role,
       avatar: initials
     };
     try {
       setUsers((prev) => [...prev, userObj]);
-      setNewUser({ name: '', nameAr: '', email: '', role: 'Agent' });
+      setNewUser({ name: '', nameAr: '', email: '', password: '', role: 'Agent' });
       showToast(lang === 'ar' ? 'تم إضافة المستخدم وحفظه محلياً.' : 'User added and saved locally.');
     } catch (err) {
       console.error('Error adding user:', err);
@@ -1007,6 +1019,28 @@ export default function App() {
                     value={loginEmail}
                     onChange={(e) => {
                       setLoginEmail(e.target.value);
+                      if (loginError) setLoginError('');
+                    }}
+                    className={`w-full py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition ${
+                      isRtl ? 'pr-10 pl-4' : 'pl-10 pr-4'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
+                  {t.loginPasswordLabel}
+                </label>
+                <div className="relative">
+                  <Lock className={`w-4 h-4 text-slate-400 absolute top-3.5 ${isRtl ? 'right-3.5' : 'left-3.5'}`} />
+                  <input
+                    type="password"
+                    required
+                    placeholder={t.loginPasswordPlaceholder}
+                    value={loginPassword}
+                    onChange={(e) => {
+                      setLoginPassword(e.target.value);
                       if (loginError) setLoginError('');
                     }}
                     className={`w-full py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition ${
@@ -1871,6 +1905,16 @@ export default function App() {
                       required
                       value={newUser.email}
                       onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mb-1">{t.userPassword}</label>
+                    <input
+                      type="password"
+                      required
+                      value={newUser.password}
+                      onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
                     />
                   </div>
