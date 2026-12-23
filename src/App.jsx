@@ -31,7 +31,10 @@ import {
   RotateCcw,
   Receipt,
   Layers,
-  ShieldCheck
+  ShieldCheck,
+  Trash2,
+  Mail,
+  ArrowRight
 } from 'lucide-react';
 
 // ==========================================
@@ -261,6 +264,11 @@ const T = {
     subtitle: 'Achar Chefna & Single Patty — Kuwait Operations',
     loginTitle: 'Select Account to Continue',
     loginSubtitle: 'Quick role switcher for Agent, Team Leader, and Supervisor workflows',
+    loginEmailLabel: 'Email Address',
+    loginEmailPlaceholder: 'Enter your work email...',
+    loginBtn: 'Sign In',
+    loginError: 'No account found with this email address.',
+    deleteUser: 'Delete',
     roleAgent: 'Agent',
     roleTL: 'Team Leader',
     roleSup: 'Supervisor',
@@ -338,6 +346,11 @@ const T = {
     subtitle: 'أشار شيفنا وسنجل باتي — عمليات الكويت',
     loginTitle: 'اختر الحساب للمتابعة',
     loginSubtitle: 'واجهة تبديل سريعة بين صلاحيات الإيجنت والتيم ليدر والمشرف',
+    loginEmailLabel: 'البريد الإلكتروني',
+    loginEmailPlaceholder: 'أدخل بريدك الإلكتروني...',
+    loginBtn: 'تسجيل الدخول',
+    loginError: 'لا يوجد حساب مسجل بهذا البريد الإلكتروني.',
+    deleteUser: 'حذف',
     roleAgent: 'إيجنت',
     roleTL: 'تيم ليدر',
     roleSup: 'مشرف / أدمن',
@@ -578,6 +591,9 @@ export default function App() {
 
   // New User Form State
   const [newUser, setNewUser] = useState({ name: '', nameAr: '', email: '', role: 'Agent' });
+  // Login Form State
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginError, setLoginError] = useState('');
 
   const t = T[lang];
   const isRtl = lang === 'ar';
@@ -630,12 +646,42 @@ export default function App() {
   // Handle Login
   const handleLogin = (user) => {
     setCurrentUser(user);
+    setLoginEmail('');
+    setLoginError('');
     if (user.role === 'Agent') {
       setActiveTab('orders');
     } else {
       setActiveTab('dashboard');
     }
     setMobileMenuOpen(false);
+  };
+
+  // Handle Email Login Submit
+  const handleEmailLogin = (e) => {
+    e.preventDefault();
+    const matched = users.find(
+      (u) => u.email.toLowerCase() === loginEmail.trim().toLowerCase()
+    );
+    if (matched) {
+      handleLogin(matched);
+    } else {
+      setLoginError(t.loginError);
+    }
+  };
+
+  // Delete User Handler (Supervisor)
+  const handleDeleteUser = (userId) => {
+    if (currentUser && userId === currentUser.id) {
+      showToast(
+        lang === 'ar'
+          ? 'لا يمكنك حذف الحساب الذي تستخدمه حالياً.'
+          : 'You cannot delete the currently logged-in account.',
+        'error'
+      );
+      return;
+    }
+    setUsers((prev) => prev.filter((u) => u.id !== userId));
+    showToast(lang === 'ar' ? 'تم حذف المستخدم بنجاح.' : 'User deleted successfully.');
   };
 
   // Submit New Cancelled Order
@@ -938,50 +984,53 @@ export default function App() {
           </div>
         </header>
 
-        {/* Login Cards */}
+        {/* Login Form */}
         <main className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-3xl w-full">
-            <div className="text-center mb-10 flex flex-col items-center">
-              <AcharChefnaLogo size="lg" className="mb-5 shadow-md" />
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800 mb-3">
-                <span className="text-emerald-700 dark:text-emerald-400">Achar Chefna</span>
-                <span>•</span>
-                <span>Single Patty</span>
+          <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 shadow-xl">
+            <div className="text-center mb-8 flex flex-col items-center">
+              <AcharChefnaLogo size="lg" className="mb-4 shadow-md" />
+              <h2 className="text-2xl font-extrabold tracking-tight mb-1">{t.appName}</h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t.subtitle}</p>
+            </div>
+
+            <form onSubmit={handleEmailLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
+                  {t.loginEmailLabel}
+                </label>
+                <div className="relative">
+                  <Mail className={`w-4 h-4 text-slate-400 absolute top-3.5 ${isRtl ? 'right-3.5' : 'left-3.5'}`} />
+                  <input
+                    type="email"
+                    required
+                    placeholder={t.loginEmailPlaceholder}
+                    value={loginEmail}
+                    onChange={(e) => {
+                      setLoginEmail(e.target.value);
+                      if (loginError) setLoginError('');
+                    }}
+                    className={`w-full py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition ${
+                      isRtl ? 'pr-10 pl-4' : 'pl-10 pr-4'
+                    }`}
+                  />
+                </div>
               </div>
-              <h2 className="text-3xl font-extrabold tracking-tight mb-2">{t.loginTitle}</h2>
-              <p className="text-slate-500 dark:text-slate-400">{t.loginSubtitle}</p>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {users.map((user) => {
-                const roleBadge =
-                  user.role === 'Supervisor'
-                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300'
-                    : user.role === 'Team Leader'
-                    ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300'
-                    : 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300';
+              {loginError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{loginError}</span>
+                </div>
+              )}
 
-                return (
-                  <button
-                    key={user.id}
-                    onClick={() => handleLogin(user)}
-                    className="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-teal-500 dark:hover:border-teal-500 hover:shadow-md transition-all text-start flex items-center gap-4"
-                  >
-                    <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-teal-700 group-hover:text-white transition flex items-center justify-center font-bold text-lg shrink-0">
-                      {user.avatar}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-base truncate">{isRtl ? user.nameAr : user.name}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mb-2">{user.email}</p>
-                      <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold border ${roleBadge}`}>
-                        {user.role === 'Agent' ? t.roleAgent : user.role === 'Team Leader' ? t.roleTL : t.roleSup}
-                      </span>
-                    </div>
-                    <ArrowUpRight className="w-5 h-5 text-slate-300 group-hover:text-teal-600 transition shrink-0" />
-                  </button>
-                );
-              })}
-            </div>
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2"
+              >
+                <span>{t.loginBtn}</span>
+                <ArrowRight className={`w-4 h-4 ${isRtl ? 'rotate-180' : ''}`} />
+              </button>
+            </form>
           </div>
         </main>
       </div>
@@ -1699,6 +1748,9 @@ export default function App() {
                       ) : (
                         filteredOrders.map((order) => (
                           <tr key={order.docId || order.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                            <td className="py-3.5 px-4 whitespace-nowrap font-bold">
+                              {order.id}
+                            </td>
                             <td className="py-3.5 px-4 whitespace-nowrap">
                               <div className="font-semibold">{order.brand}</div>
                               <div className="text-xs text-slate-500">{order.branch}</div>
@@ -1770,9 +1822,21 @@ export default function App() {
                           <p className="text-xs text-slate-500">{u.email}</p>
                         </div>
                       </div>
-                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                        {u.role === 'Agent' ? t.roleAgent : u.role === 'Team Leader' ? t.roleTL : t.roleSup}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                          {u.role === 'Agent' ? t.roleAgent : u.role === 'Team Leader' ? t.roleTL : t.roleSup}
+                        </span>
+                        {u.id !== currentUser.id && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteUser(u.id)}
+                            title={t.deleteUser}
+                            className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800 transition"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
