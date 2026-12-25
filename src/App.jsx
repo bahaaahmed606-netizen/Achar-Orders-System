@@ -612,21 +612,13 @@ export default function App() {
     const unsubscribe = onSnapshot(
       usersCol,
       (snapshot) => {
-        if (snapshot.empty) {
-          INITIAL_USERS.forEach((u) => {
-            setDoc(doc(db, 'users', u.id), u).catch((err) =>
-              console.error('Seed user error:', err)
-            );
-          });
-          setUsers(INITIAL_USERS);
-        } else {
-          const list = snapshot.docs.map((d) => ({ ...d.data(), id: d.id }));
-          setUsers(list);
-        }
+        const list = snapshot.docs.map((d) => ({ ...d.data(), id: d.id }));
+        setUsers(list);
       },
       (err) => console.error('Firestore users listener error:', err)
     );
     return () => unsubscribe();
+  }, []);
   }, []);
 
   // Real-time sync with Firestore (orders collection)
