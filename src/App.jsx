@@ -619,7 +619,7 @@ export default function App() {
     );
     return () => unsubscribe();
   }, []);
-  }, []);
+
 
   // Real-time sync with Firestore (orders collection)
   useEffect(() => {
